@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TalkPet Studio — דבר אנגלית עם החיה שלך!</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Heebo", "Rubik", system-ui, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 16px;
+    color: #1a1a2e;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+    direction: rtl;
+  }
+  /* English text inside Hebrew context */
+  .en { direction: ltr; unicode-bidi: embed; display: inline-block; }
+  .app {
+    max-width: 480px;
+    margin: 0 auto;
+    background: white;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    min-height: calc(100vh - 32px);
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .screen { display: none; flex-direction: column; flex: 1; }
+  .screen.active { display: flex; }
+  
+  /* WELCOME */
+  #welcome {
+    background: linear-gradient(180deg, #FFE5B4 0%, #FFCAA7 100%);
+    padding: 32px 24px;
+    text-align: center;
+    align-items: center;
+    justify-content: center;
+  }
+  #welcome h1 { font-size: 36px; color: #5C2A0F; margin-bottom: 8px; font-weight: 800; }
+  #welcome .subtitle { color: #993C1D; font-size: 16px; margin-bottom: 24px; }
+  .pet-grid {
+    display: grid; grid-template-columns: 1fr; gap: 16px;
+    width: 100%; margin: 16px 0;
+  }
+  .pet-card {
+    background: white; border-radius: 16px; padding: 20px;
+    cursor: pointer; border: 3px solid transparent;
+    transition: all 0.2s; display: flex;
+    align-items: center; gap: 16px; text-align: left;
+  }
+  .pet-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.15); }
+  .pet-card.selected { border-color: #FFB347; background: #FFF8E7; }
+  .pet-card svg { flex-shrink: 0; }
+  .pet-card h3 { font-size: 20px; color: #5C2A0F; margin-bottom: 4px; }
+  .pet-card p { font-size: 13px; color: #888; }
+  .start-btn {
+    background: #FF6B35; color: white; border: none;
+    padding: 16px 48px; border-radius: 32px;
+    font-size: 18px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 6px 16px rgba(255,107,53,0.4);
+    margin-top: 16px; transition: transform 0.1s;
+  }
+  .start-btn:active { transform: scale(0.96); }
+  .start-btn:disabled { background: #ccc; cursor: not-allowed; box-shadow: none; }
+  
+  /* GAME */
+  #game { background: white; }
+  .top-bar {
+    background: #2C2C54; padding: 12px 16px;
+    display: flex; gap: 8px; align-items: center;
+  }
+  .stat {
+    background: rgba(255,255,255,0.15);
+    border-radius: 12px; padding: 6px 10px;
+    color: white; font-size: 12px; flex: 1; text-align: center;
+  }
+  .stat .num { font-size: 16px; font-weight: 700; display: block; }
+  .stat .label { font-size: 9px; opacity: 0.8; text-transform: uppercase; letter-spacing: 0.5px; }
+  
+  .nav-tabs {
+    display: flex; background: #1a1a2e;
+    border-bottom: 1px solid #444;
+  }
+  .nav-tab {
+    flex: 1; padding: 12px 8px; background: none;
+    color: rgba(255,255,255,0.6); border: none;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all 0.15s;
+  }
+  .nav-tab.active {
+    color: white; border-bottom-color: #FF6B35;
+    background: rgba(255,107,53,0.1);
+  }
+  .tab-icon { font-size: 18px; display: block; margin-bottom: 2px; }
+  
+  .panel { display: none; flex-direction: column; flex: 1; }
+  .panel.active { display: flex; }
+  
+  .stage {
+    background: linear-gradient(180deg, #FFD89B 0%, #FFA07A 100%);
+    padding: 24px 16px; position: relative;
+    min-height: 280px; display: flex;
+    flex-direction: column; align-items: center;
+    justify-content: center; overflow: hidden;
+  }
+  .live-badge {
+    position: absolute; top: 12px; right: 12px;
+    background: #E24B4A; color: white;
+    padding: 4px 10px; border-radius: 12px;
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; gap: 4px; z-index: 5;
+  }
+  .live-dot {
+    width: 8px; height: 8px; background: white;
+    border-radius: 50%; animation: blink 1s infinite;
+  }
+  @keyframes blink { 50% { opacity: 0.3; } }
+  .viewers {
+    position: absolute; top: 12px; left: 12px;
+    color: #5C2A0F; font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,0.7);
+    padding: 4px 10px; border-radius: 12px; z-index: 5;
+  }
+  
+  #pet-container {
+    transition: transform 0.3s;
+    cursor: pointer; z-index: 2;
+    position: relative;
+  }
+  .happy-bounce { animation: bounce 0.5s; }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0) scale(1); }
+    25% { transform: translateY(-20px) scale(1.05) rotate(-5deg); }
+    75% { transform: translateY(-10px) scale(1.05) rotate(5deg); }
+  }
+  .shy-shake { animation: shake 0.4s; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+  .idle-bob { animation: bob 2s infinite ease-in-out; }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  
+  .speech-bubble {
+    position: absolute; bottom: 16px; left: 50%;
+    transform: translateX(-50%);
+    background: white; padding: 10px 18px;
+    border-radius: 20px; font-size: 14px;
+    font-weight: 600; color: #2C2C54;
+    max-width: 80%; text-align: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 3; min-height: 22px;
+  }
+  .speech-bubble::after {
+    content: ''; position: absolute;
+    top: -8px; left: 50%; transform: translateX(-50%);
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-bottom: 8px solid white;
+  }
+  
+  .mission-card {
+    background: #E8F4FD; border-left: 4px solid #378ADD;
+    padding: 12px 14px; margin: 12px;
+    border-radius: 0 12px 12px 0;
+  }
+  .mission-card .label {
+    font-size: 10px; color: #185FA5;
+    text-transform: uppercase; letter-spacing: 0.8px;
+    font-weight: 700; margin-bottom: 4px;
+    display: flex; justify-content: space-between;
+  }
+  .mission-card .text { font-size: 15px; color: #2C2C54; line-height: 1.4; }
+  .mission-card .target {
+    background: #FFD700; padding: 4px 12px;
+    border-radius: 8px; font-weight: 700;
+    color: #5C2A0F; display: inline-block;
+    font-size: 18px;
+  }
+  .hear-btn {
+    background: #5DCAA5;
+    border: none;
+    color: white;
+    padding: 6px 14px;
+    border-radius: 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+    box-shadow: 0 2px 6px rgba(93,202,165,0.4);
+  }
+  .hear-btn:active { transform: scale(0.92); }
+  .challenge-btn {
+    background: white;
+    border: 2px solid #B19CD9;
+    color: #534AB7;
+    padding: 6px 14px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+    margin-top: 10px;
+    width: 100%;
+  }
+  .challenge-btn:active { transform: scale(0.98); }
+  .challenge-btn.active { background: #B19CD9; color: white; }
+  .translation {
+    margin-top: 8px;
+    padding: 10px 14px;
+    background: #F3EBFF;
+    border-radius: 10px;
+    color: #534AB7;
+    font-size: 16px;
+    font-weight: 700;
+    border-right: 3px solid #B19CD9;
+    text-align: center;
+  }
+  .theme-tag {
+    background: rgba(56,138,221,0.15);
+    color: #185FA5; padding: 2px 8px;
+    border-radius: 8px; font-size: 10px;
+    font-weight: 700;
+  }
+  
+  .controls { padding: 0 12px 12px; display: flex; gap: 8px; }
+  .mic-btn {
+    flex: 2;
+    background: linear-gradient(135deg, #FF6B35 0%, #F7931E 100%);
+    color: white; border: none; padding: 16px;
+    border-radius: 16px; font-size: 16px; font-weight: 700;
+    cursor: pointer; display: flex;
+    align-items: center; justify-content: center; gap: 8px;
+    box-shadow: 0 4px 12px rgba(255,107,53,0.4);
+    transition: all 0.1s;
+  }
+  .mic-btn:active { transform: scale(0.97); }
+  .mic-btn.listening {
+    background: linear-gradient(135deg, #E24B4A 0%, #C41E3A 100%);
+    animation: pulse-red 1s infinite;
+  }
+  @keyframes pulse-red {
+    0%, 100% { box-shadow: 0 4px 12px rgba(226,75,74,0.4); }
+    50% { box-shadow: 0 4px 24px rgba(226,75,74,0.8); }
+  }
+  .mic-icon { width: 18px; height: 18px; background: white; border-radius: 50%; display: inline-block; }
+  .skip-btn {
+    flex: 1; background: white; color: #888;
+    border: 2px solid #eee; border-radius: 16px;
+    font-size: 13px; font-weight: 600; cursor: pointer; padding: 0 12px;
+  }
+  .skip-btn:active { background: #f5f5f5; }
+  
+  .word-bank {
+    background: #F8F8F8; margin: 0 12px 12px;
+    padding: 12px; border-radius: 12px;
+  }
+  .word-bank-title {
+    font-size: 11px; color: #888; margin-bottom: 8px;
+    font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .word-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .word-pill {
+    background: white; border: 2px solid #FFD700;
+    color: #5C2A0F; padding: 6px 12px;
+    border-radius: 20px; font-size: 13px;
+    font-weight: 600; cursor: pointer; transition: all 0.1s;
+  }
+  .word-pill:active { transform: scale(0.95); background: #FFF8E7; }
+  
+  /* SHOP */
+  .shop-panel { padding: 16px; overflow-y: auto; flex: 1; }
+  .shop-header {
+    display: flex; justify-content: space-between;
+    align-items: center; margin-bottom: 16px;
+  }
+  .shop-header h2 { font-size: 22px; color: #2C2C54; }
+  .shop-coins {
+    background: #FFD700; padding: 6px 12px;
+    border-radius: 20px; font-weight: 700;
+    font-size: 14px; color: #5C2A0F;
+  }
+  .shop-categories {
+    display: flex; gap: 6px; margin-bottom: 16px;
+    overflow-x: auto; padding-bottom: 4px;
+  }
+  .shop-cat {
+    background: white; border: 2px solid #eee;
+    padding: 8px 14px; border-radius: 20px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    white-space: nowrap; color: #888;
+  }
+  .shop-cat.active { background: #FF6B35; color: white; border-color: #FF6B35; }
+  .shop-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .shop-item {
+    background: white; border: 2px solid #eee;
+    border-radius: 16px; padding: 12px;
+    text-align: center; cursor: pointer;
+    transition: all 0.15s; position: relative;
+  }
+  .shop-item:hover { border-color: #FFD700; transform: translateY(-2px); }
+  .shop-item.owned { background: #F0F9F0; border-color: #5DCAA5; }
+  .shop-item.equipped { background: #FFF8E7; border-color: #FFB347; box-shadow: 0 0 0 2px #FFB347; }
+  .shop-item.locked { opacity: 0.5; cursor: not-allowed; }
+  .shop-item .preview {
+    width: 60px; height: 60px;
+    margin: 0 auto 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px;
+  }
+  .shop-item .name { font-size: 13px; font-weight: 700; color: #2C2C54; margin-bottom: 4px; }
+  .shop-item .price {
+    font-size: 12px; color: #B07A0F;
+    font-weight: 600;
+  }
+  .shop-item .price::before { content: '🪙 '; }
+  .shop-item .badge {
+    position: absolute; top: 4px; right: 4px;
+    background: #5DCAA5; color: white;
+    font-size: 10px; padding: 2px 6px;
+    border-radius: 8px; font-weight: 700;
+  }
+  .shop-item.equipped .badge { background: #FFB347; }
+  
+  /* JOURNAL */
+  .journal-panel { padding: 16px; overflow-y: auto; flex: 1; }
+  .journal-section {
+    margin-bottom: 20px;
+    background: #F8F8F8;
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .journal-section h3 {
+    font-size: 15px; color: #2C2C54;
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .progress-bar {
+    background: white; height: 12px;
+    border-radius: 6px; overflow: hidden;
+    margin-bottom: 6px;
+  }
+  .progress-fill {
+    background: linear-gradient(90deg, #FFD700 0%, #FF6B35 100%);
+    height: 100%; transition: width 0.5s;
+  }
+  .progress-text { font-size: 11px; color: #888; }
+  .badge-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  }
+  .badge-item {
+    background: white; border-radius: 12px;
+    padding: 10px 4px; text-align: center;
+    font-size: 11px; font-weight: 600;
+    color: #888; border: 2px solid #eee;
+  }
+  .badge-item.earned {
+    background: #FFF8E7; border-color: #FFB347;
+    color: #5C2A0F;
+  }
+  .badge-item .emoji { font-size: 24px; display: block; margin-bottom: 4px; }
+  
+  /* FEEDBACK */
+  .feedback-toast {
+    position: fixed; bottom: 100px; left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #2C2C54; color: white;
+    padding: 12px 20px; border-radius: 24px;
+    font-weight: 700; font-size: 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    transition: transform 0.3s; z-index: 100;
+    pointer-events: none;
+  }
+  .feedback-toast.show { transform: translateX(-50%) translateY(0); }
+  .feedback-toast.success { background: #2D7A52; }
+  .feedback-toast.warning { background: #B07A0F; }
+  
+  .confetti {
+    position: absolute; width: 8px; height: 8px;
+    pointer-events: none; z-index: 50;
+  }
+  
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200; padding: 24px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: white; border-radius: 24px;
+    padding: 32px; text-align: center;
+    max-width: 360px; width: 100%;
+    animation: pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes pop-in {
+    0% { transform: scale(0.5); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .modal h2 { font-size: 28px; color: #FF6B35; margin-bottom: 8px; }
+  .modal p { color: #666; margin-bottom: 20px; }
+  .modal-btn {
+    background: #FF6B35; color: white; border: none;
+    padding: 12px 32px; border-radius: 24px;
+    font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  
+  .parent-link { text-align: center; padding: 12px; font-size: 11px; color: #888; }
+  .parent-link a { color: #378ADD; cursor: pointer; }
+  
+  /* ACCESSORY OVERLAYS on pet */
+  .accessory-layer {
+    position: absolute; top: 0; left: 0;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  
+  <!-- WELCOME -->
+  <div class="screen active" id="welcome">
+    <div style="font-size: 48px; margin-bottom: 8px;">🎬</div>
+    <h1>TalkPet Studio</h1>
+    <p class="subtitle">בחר את חיית המחמד שלך! עזור לה להפוך לכוכבת! 🌟</p>
+    
+    <div class="pet-grid">
+      <div class="pet-card" data-pet="zoom" onclick="selectPet('zoom')">
+        <svg width="80" height="80" viewBox="0 0 100 100">
+          <ellipse cx="50" cy="85" rx="30" ry="4" fill="rgba(0,0,0,0.15)"/>
+          <ellipse cx="50" cy="55" rx="32" ry="28" fill="#378ADD"/>
+          <ellipse cx="40" cy="48" rx="22" ry="18" fill="#85B7EB"/>
+          <path d="M 25 35 L 30 20 L 38 30 Z" fill="#185FA5"/>
+          <path d="M 50 28 L 52 12 L 60 25 Z" fill="#185FA5"/>
+          <path d="M 70 30 L 78 18 L 76 32 Z" fill="#185FA5"/>
+          <circle cx="42" cy="50" r="6" fill="white"/>
+          <circle cx="58" cy="50" r="6" fill="white"/>
+          <circle cx="44" cy="51" r="3" fill="#1a1a1a"/>
+          <circle cx="60" cy="51" r="3" fill="#1a1a1a"/>
+          <ellipse cx="40" cy="80" rx="8" ry="6" fill="#E24B4A"/>
+          <ellipse cx="60" cy="80" rx="8" ry="6" fill="#E24B4A"/>
+        </svg>
+        <div>
+          <h3>זום (Zoom)</h3>
+          <p>הקיפוד הכי מהיר! אוהב לרוץ ולהגיד שלום! ⚡</p>
+        </div>
+      </div>
+      
+      <div class="pet-card" data-pet="spark" onclick="selectPet('spark')">
+        <svg width="80" height="80" viewBox="0 0 100 100">
+          <ellipse cx="50" cy="85" rx="28" ry="4" fill="rgba(0,0,0,0.15)"/>
+          <path d="M 30 50 Q 25 70 35 75 L 65 75 Q 75 70 70 50 Z" fill="#534AB7"/>
+          <ellipse cx="50" cy="48" rx="24" ry="22" fill="#FAC775"/>
+          <path d="M 28 42 Q 50 30 72 42 L 70 50 Q 50 38 30 50 Z" fill="#1a1a2e"/>
+          <ellipse cx="42" cy="50" rx="5" ry="6" fill="white"/>
+          <ellipse cx="58" cy="50" rx="5" ry="6" fill="white"/>
+          <circle cx="43" cy="51" r="3" fill="#1a1a1a"/>
+          <circle cx="59" cy="51" r="3" fill="#1a1a1a"/>
+          <path d="M 50 70 L 45 78 L 50 76 L 55 82 L 52 72 Z" fill="#FFD700"/>
+        </svg>
+        <div>
+          <h3>קפטן ספארק</h3>
+          <p>גיבור-על קטנטן! מציל את העולם עם מילים! ⚡</p>
+        </div>
+      </div>
+      
+      <div class="pet-card" data-pet="rexie" onclick="selectPet('rexie')">
+        <svg width="80" height="80" viewBox="0 0 100 100">
+          <ellipse cx="50" cy="85" rx="28" ry="4" fill="rgba(0,0,0,0.15)"/>
+          <rect x="22" y="40" width="56" height="40" rx="18" fill="#888780"/>
+          <rect x="26" y="44" width="48" height="32" rx="14" fill="#B4B2A9"/>
+          <circle cx="35" cy="58" r="6" fill="#5DCAA5"/>
+          <circle cx="65" cy="58" r="6" fill="#5DCAA5"/>
+          <rect x="44" y="65" width="12" height="3" rx="1.5" fill="#5C2A0F"/>
+          <path d="M 30 35 L 30 25 L 35 30 Z" fill="#888780"/>
+          <path d="M 50 32 L 50 22 L 55 30 Z" fill="#888780"/>
+          <path d="M 70 35 L 70 25 L 65 30 Z" fill="#888780"/>
+        </svg>
+        <div>
+          <h3>רקסי (Rexie)</h3>
+          <p>דרקון רובוט! עושה ביפ-בופ ולומד מילים ממך! 🤖</p>
+        </div>
+      </div>
+    </div>
+    
+    <button class="start-btn" id="start-btn" disabled onclick="startGame()">בוא נתחיל! 🎬</button>
+  </div>
+  
+  <!-- GAME -->
+  <div class="screen" id="game">
+    <div class="top-bar">
+      <div class="stat">
+        <span class="num" id="level">רמה 1</span>
+        <span class="label" id="level-name">מתחיל</span>
+      </div>
+      <div class="stat">
+        <span class="num" id="fans">0</span>
+        <span class="label">מעריצים</span>
+      </div>
+      <div class="stat">
+        <span class="num" id="coins">10</span>
+        <span class="label">מטבעות</span>
+      </div>
+      <div class="stat">
+        <span class="num" id="streak">🔥0</span>
+        <span class="label">רצף</span>
+      </div>
+    </div>
+    
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="switchPanel('show')">
+        <span class="tab-icon">🎬</span>הופעה
+      </button>
+      <button class="nav-tab" onclick="switchPanel('shop')">
+        <span class="tab-icon">🛍️</span>חנות
+      </button>
+      <button class="nav-tab" onclick="switchPanel('journal')">
+        <span class="tab-icon">📖</span>יומן
+      </button>
+    </div>
+    
+    <!-- SHOW PANEL -->
+    <div class="panel active" id="show-panel">
+      <div class="stage" id="stage">
+        <div class="live-badge"><span class="live-dot"></span>שידור חי</div>
+        <div class="viewers">👁 <span id="viewers">3</span> צופים</div>
+        <div id="pet-container" class="idle-bob" onclick="pokePet()"></div>
+        <div class="speech-bubble" id="speech">היי חבר! בוא נשחק! 🌟</div>
+      </div>
+      
+      <div class="mission-card">
+        <div class="label">
+          <span>📺 משימה</span>
+          <span class="theme-tag" id="mission-theme">ברכות</span>
+        </div>
+        <div class="text" id="mission-text">תגיד שלום למעריצים!</div>
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+          <button class="hear-btn" onclick="hearTarget()">🔊 שמע</button>
+          <span class="target en" id="mission-target">"Hello!"</span>
+        </div>
+        <div class="translation" id="translation">"שלום!"</div>
+        <button class="challenge-btn" id="challenge-btn" onclick="toggleTranslation()">🎯 מצב אתגר (הסתר תרגום)</button>
+      </div>
+      
+      <div class="controls">
+        <button class="mic-btn" id="mic-btn" onclick="startListening()">
+          <span class="mic-icon"></span>
+          <span id="mic-text">לחץ ודבר!</span>
+        </button>
+        <button class="skip-btn" onclick="skipMission()">דלג ⏭</button>
+      </div>
+      
+      <div class="word-bank">
+        <div class="word-bank-title">⭐ מילות עוצמה (לחץ לשמוע, +5 מעריצים!)</div>
+        <div class="word-pills" id="word-pills"></div>
+      </div>
+    </div>
+    
+    <!-- SHOP PANEL -->
+    <div class="panel" id="shop-panel">
+      <div class="shop-panel">
+        <div class="shop-header">
+          <h2>🛍️ חנות חיות מחמד</h2>
+          <div class="shop-coins">🪙 <span id="shop-coins">10</span></div>
+        </div>
+        <div class="shop-categories" id="shop-cats"></div>
+        <div class="shop-grid" id="shop-grid"></div>
+      </div>
+    </div>
+    
+    <!-- JOURNAL PANEL -->
+    <div class="panel" id="journal-panel">
+      <div class="journal-panel">
+        <div class="journal-section">
+          <h3>📊 ההתקדמות שלך</h3>
+          <div style="margin-bottom: 12px;">
+            <div style="font-size: 12px; font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between;">
+              <span>התקדמות לרמה הבאה</span>
+              <span id="lvl-progress-text">0/50</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="lvl-progress"></div></div>
+          </div>
+          <div>
+            <div style="font-size: 12px; font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between;">
+              <span>מילים שאמרת</span>
+              <span id="words-count">0</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="words-progress"></div></div>
+          </div>
+        </div>
+        
+        <div class="journal-section">
+          <h3>🏆 תגים שהשגת</h3>
+          <div class="badge-grid" id="badge-grid"></div>
+        </div>
+        
+        <div class="journal-section">
+          <h3>📚 נושאים שלמדת</h3>
+          <div id="themes-list"></div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="parent-link">
+      <a onclick="resetGame()">איפוס התקדמות</a> · 
+      <a onclick="showParentInfo()">להורים</a>
+    </div>
+  </div>
+</div>
+
+<!-- LEVEL UP MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div style="font-size: 64px;" id="modal-emoji">🎉</div>
+    <h2 id="modal-title">עליה ברמה!</h2>
+    <p id="modal-text">אתה מדהים!</p>
+    <button class="modal-btn" onclick="closeModal()">מגניב!</button>
+  </div>
+</div>
+
+<script>
+// ============ STATE ============
+let state = {
+  pet: null,
+  fans: 0,
+  coins: 10,
+  level: 1,
+  streak: 0,
+  missionIndex: 0,
+  totalMissions: 0,
+  wordsSpoken: 0,
+  ownedItems: [],
+  equippedItems: { hat: null, accessory: null, background: null },
+  badges: [],
+  themesProgress: {},
+  challengeMode: false  // Beginners see translation by default
+};
+
+// ============ MISSIONS - 50+ ACROSS 5 THEMES ============
+const missions = [
+  // === GREETINGS ===
+  { theme: 'ברכות', text: 'תגיד שלום למעריצים שלך!', target: 'Hello', targetHe: 'שלום', keywords: ['hello', 'hi'], level: 1 },
+  { theme: 'ברכות', text: 'תגיד להתראות בנימוס!', target: 'Bye', targetHe: 'ביי', keywords: ['bye', 'goodbye'], level: 1 },
+  { theme: 'ברכות', text: 'ברך מישהו בנימוס!', target: 'Good morning!', targetHe: 'בוקר טוב!', keywords: ['good', 'morning'], minWords: 2, level: 2 },
+  { theme: 'ברכות', text: 'ברך את החבר שלך!', target: 'Welcome friend!', targetHe: 'ברוך הבא חבר!', keywords: ['welcome'], minWords: 2, level: 2 },
+  { theme: 'ברכות', text: 'תגיד לילה טוב בעדינות!', target: 'Good night!', targetHe: 'לילה טוב!', keywords: ['good', 'night'], minWords: 2, level: 2 },
+  { theme: 'ברכות', text: 'הצג את עצמך!', target: 'My name is...', targetHe: 'השם שלי הוא...', keywords: ['name', 'i\'m', 'my'], minWords: 3, level: 3 },
+  { theme: 'ברכות', text: 'תשאל מישהו מה שלומו!', target: 'How are you?', targetHe: 'מה שלומך?', keywords: ['how', 'are', 'you'], minWords: 3, level: 3 },
+  
+  // === ANIMALS ===
+  { theme: 'חיות', text: 'חיית מחמד אהובה!', target: 'Cat', targetHe: 'חתול', keywords: ['cat', 'kitten'], level: 1 },
+  { theme: 'חיות', text: 'חיית מחמד שנובחת!', target: 'Dog', targetHe: 'כלב', keywords: ['dog', 'puppy'], level: 1 },
+  { theme: 'חיות', text: 'מלך הג\'ונגל!', target: 'Lion', targetHe: 'אריה', keywords: ['lion'], level: 1 },
+  { theme: 'חיות', text: 'חיה גדולה ואפורה!', target: 'Elephant', targetHe: 'פיל', keywords: ['elephant'], level: 1 },
+  { theme: 'חיות', text: 'חיה שעפה!', target: 'A bird!', targetHe: 'ציפור!', keywords: ['bird', 'fly'], minWords: 2, level: 2 },
+  { theme: 'חיות', text: 'מה הפרה אומרת?', target: 'Moo moo!', targetHe: 'מו מו!', keywords: ['moo', 'cow'], minWords: 2, level: 2 },
+  { theme: 'חיות', text: 'תאר חיה גבוהה!', target: 'A giraffe!', targetHe: 'ג\'ירפה!', keywords: ['giraffe', 'tall'], minWords: 2, level: 2 },
+  { theme: 'חיות', text: 'ספר על חיית המחמד שלך!', target: 'I have a dog.', targetHe: 'יש לי כלב.', keywords: ['have', 'i'], minWords: 3, level: 3 },
+  
+  // === FEELINGS ===
+  { theme: 'רגשות', text: 'רגש של שמחה!', target: 'Happy', targetHe: 'שמח', keywords: ['happy', 'glad'], level: 1 },
+  { theme: 'רגשות', text: 'מתי אתה צוחק!', target: 'Funny', targetHe: 'מצחיק', keywords: ['funny'], level: 1 },
+  { theme: 'רגשות', text: 'הראה אהבה!', target: 'Love', targetHe: 'אהבה', keywords: ['love'], level: 1 },
+  { theme: 'רגשות', text: 'מתי אתה עייף!', target: 'Sleepy', targetHe: 'ישנוני', keywords: ['sleep', 'tired'], level: 1 },
+  { theme: 'רגשות', text: 'תגיד לחיה שלך שאתה שמח!', target: 'I\'m happy!', targetHe: 'אני שמח!', keywords: ['happy', 'good'], minWords: 2, level: 2 },
+  { theme: 'רגשות', text: 'תן מחמאה!', target: 'You\'re cool!', targetHe: 'אתה מגניב!', keywords: ['cool', 'awesome', 'nice', 'great'], minWords: 2, level: 2 },
+  { theme: 'רגשות', text: 'הראה אהבה לחיית המחמד שלך!', target: 'I love you!', targetHe: 'אני אוהב אותך!', keywords: ['love', 'you'], minWords: 3, level: 3 },
+  
+  // === FOOD ===
+  { theme: 'אוכל', text: 'פרי עגול ואדום!', target: 'Apple', targetHe: 'תפוח', keywords: ['apple'], level: 1 },
+  { theme: 'אוכל', text: 'משהו שטוח עם גבינה!', target: 'Pizza', targetHe: 'פיצה', keywords: ['pizza'], level: 1 },
+  { theme: 'אוכל', text: 'פרי ארוך וצהוב!', target: 'Banana', targetHe: 'בננה', keywords: ['banana'], level: 1 },
+  { theme: 'אוכל', text: 'ממתק קר ומתוק!', target: 'Ice cream', targetHe: 'גלידה', keywords: ['ice', 'cream'], level: 1 },
+  { theme: 'אוכל', text: 'משקה שבא מפרה!', target: 'Milk', targetHe: 'חלב', keywords: ['milk'], level: 1 },
+  { theme: 'אוכל', text: 'תגיד מה אתה רוצה לאכול!', target: 'I want pizza!', targetHe: 'אני רוצה פיצה!', keywords: ['want', 'pizza'], minWords: 3, level: 3 },
+  { theme: 'אוכל', text: 'תגיד מה אתה אוהב!', target: 'I like apples.', targetHe: 'אני אוהב תפוחים.', keywords: ['like'], minWords: 3, level: 3 },
+  
+  // === COLORS & NUMBERS ===
+  { theme: 'צבעים', text: 'הצבע של השמש!', target: 'Yellow', targetHe: 'צהוב', keywords: ['yellow'], level: 1 },
+  { theme: 'צבעים', text: 'הצבע של הדשא!', target: 'Green', targetHe: 'ירוק', keywords: ['green'], level: 1 },
+  { theme: 'צבעים', text: 'הצבע של השמיים!', target: 'Blue', targetHe: 'כחול', keywords: ['blue'], level: 1 },
+  { theme: 'צבעים', text: 'הצבע של האש!', target: 'Red', targetHe: 'אדום', keywords: ['red'], level: 1 },
+  { theme: 'צבעים', text: 'הצבע של החלב!', target: 'White', targetHe: 'לבן', keywords: ['white'], level: 1 },
+  { theme: 'צבעים', text: 'תספור: 1, 2, ___ ?', target: 'Three', targetHe: 'שלוש', keywords: ['three', '3'], level: 1 },
+  { theme: 'צבעים', text: 'כמה אצבעות יש ביד?', target: 'Five', targetHe: 'חמש', keywords: ['five', '5'], level: 1 },
+  { theme: 'צבעים', text: 'תגיד את הצבע האהוב עליך!', target: 'My favorite is...', targetHe: 'הצבע האהוב עלי הוא...', keywords: ['favorite', 'color', 'my'], minWords: 3, level: 3 },
+  
+  // === ACTIONS / DAILY LIFE ===
+  { theme: 'יומיום', text: 'מה עושים בבית הספר!', target: 'Learn', targetHe: 'לומדים', keywords: ['learn', 'study'], level: 1 },
+  { theme: 'יומיום', text: 'כשמשמיעים מוזיקה!', target: 'Dance', targetHe: 'רוקדים', keywords: ['dance'], level: 1 },
+  { theme: 'יומיום', text: 'מה עושים בלילה!', target: 'Sleep', targetHe: 'ישנים', keywords: ['sleep'], level: 1 },
+  { theme: 'יומיום', text: 'ספר על היום שלך!', target: 'I am happy today!', targetHe: 'אני שמח היום!', keywords: ['today', 'happy'], minWords: 3, level: 3 },
+  { theme: 'יומיום', text: 'ספר על החבר שלך!', target: 'My friend is nice!', targetHe: 'החבר שלי נחמד!', keywords: ['friend', 'my'], minWords: 4, level: 4 },
+  { theme: 'יומיום', text: 'ספר במה שיחקת!', target: 'I played outside.', targetHe: 'שיחקתי בחוץ.', keywords: ['played', 'play'], minWords: 4, level: 4 },
+  { theme: 'יומיום', text: 'תשאל על צבעים!', target: 'Do you like blue?', targetHe: 'אתה אוהב כחול?', keywords: ['do', 'you', 'like'], minWords: 4, level: 4 },
+  { theme: 'יומיום', text: 'ספר סיפור קטן!', target: 'Today I saw a cat!', targetHe: 'היום ראיתי חתול!', keywords: ['today', 'saw', 'i'], minWords: 4, level: 4 },
+  
+  // === FAMILY ===
+  { theme: 'משפחה', text: 'אמא באנגלית!', target: 'Mother', targetHe: 'אמא', keywords: ['mother', 'mom', 'mum'], level: 1 },
+  { theme: 'משפחה', text: 'אבא באנגלית!', target: 'Father', targetHe: 'אבא', keywords: ['father', 'dad'], level: 1 },
+  { theme: 'משפחה', text: 'האמא של אמא שלך!', target: 'Grandma', targetHe: 'סבתא', keywords: ['grandma', 'grandmother'], level: 1 },
+  { theme: 'משפחה', text: 'ספר על המשפחה שלך!', target: 'I have a sister!', targetHe: 'יש לי אחות!', keywords: ['sister', 'brother', 'have'], minWords: 3, level: 3 },
+  { theme: 'משפחה', text: 'תגיד את מי אתה אוהב!', target: 'I love my mom!', targetHe: 'אני אוהב את אמא שלי!', keywords: ['love', 'mom', 'mother'], minWords: 4, level: 4 },
+];
+
+const levels = [
+  { num: 1, name: 'מתחיל', minFans: 0 },
+  { num: 2, name: 'כוכב', minFans: 50 },
+  { num: 3, name: 'מפורסם', minFans: 200 },
+  { num: 4, name: 'אגדה', minFans: 500 }
+];
+
+const levelWords = {
+  1: ['Hello', 'Yes', 'No', 'Cat', 'Dog', 'Happy', 'Red', 'Bye', 'Mom', 'Dad'],
+  2: ['Friend', 'Cool', 'Pizza', 'Awesome', 'Thank you', 'Sorry', 'Please', 'Banana'],
+  3: ['Beautiful', 'Adventure', 'Magic', 'Funny', 'Best', 'Super', 'Wonderful'],
+  4: ['Imagine', 'Discover', 'Champion', 'Incredible', 'Mystery', 'Journey']
+};
+
+// ============ SHOP ITEMS ============
+const shopItems = {
+  hat: [
+    { id: 'crown', name: 'כתר מלכותי', emoji: '👑', price: 50, minLevel: 1 },
+    { id: 'cap', name: 'כובע מצחיה', emoji: '🧢', price: 30, minLevel: 1 },
+    { id: 'tophat', name: 'צילינדר', emoji: '🎩', price: 80, minLevel: 2 },
+    { id: 'wizard', name: 'כובע קוסם', emoji: '🧙', price: 100, minLevel: 2 },
+    { id: 'party', name: 'כובע מסיבה', emoji: '🎉', price: 40, minLevel: 1 },
+    { id: 'helmet', name: 'קסדת חלל', emoji: '🚀', price: 150, minLevel: 3 }
+  ],
+  accessory: [
+    { id: 'glasses', name: 'משקפיים מגניבים', emoji: '😎', price: 25, minLevel: 1 },
+    { id: 'bowtie', name: 'עניבת פפיון', emoji: '🎀', price: 35, minLevel: 1 },
+    { id: 'medal', name: 'מדליית זהב', emoji: '🏅', price: 75, minLevel: 2 },
+    { id: 'star', name: 'סיכת כוכב', emoji: '⭐', price: 45, minLevel: 1 },
+    { id: 'guitar', name: 'גיטרה', emoji: '🎸', price: 90, minLevel: 2 },
+    { id: 'mic', name: 'מיקרופון זהב', emoji: '🎤', price: 120, minLevel: 3 }
+  ],
+  background: [
+    { id: 'beach', name: 'חוף ים', emoji: '🏖️', price: 60, minLevel: 1 },
+    { id: 'space', name: 'חלל', emoji: '🌌', price: 100, minLevel: 2 },
+    { id: 'forest', name: 'יער', emoji: '🌲', price: 70, minLevel: 1 },
+    { id: 'castle', name: 'טירה', emoji: '🏰', price: 150, minLevel: 3 }
+  ]
+};
+
+const allBadges = [
+  { id: 'first', emoji: '🌱', name: 'מילה ראשונה' },
+  { id: 'streak5', emoji: '🔥', name: 'רצף של 5' },
+  { id: 'streak10', emoji: '💥', name: 'רצף של 10' },
+  { id: 'fans100', emoji: '⭐', name: '100 מעריצים' },
+  { id: 'fans500', emoji: '🌟', name: '500 מעריצים' },
+  { id: 'collector', emoji: '👔', name: 'אספן' },
+  { id: 'level2', emoji: '🥈', name: 'כוכב' },
+  { id: 'level3', emoji: '🥇', name: 'מפורסם' },
+  { id: 'level4', emoji: '👑', name: 'אגדה' },
+  { id: 'all_themes', emoji: '🎓', name: 'כל הנושאים' },
+  { id: 'words50', emoji: '📚', name: '50 מילים' },
+  { id: 'shopper', emoji: '🛍️', name: 'קונה' }
+];
+
+// ============ PETS ============
+const pets = {
+  zoom: {
+    name: 'Zoom',
+    nameHe: 'זום',
+    voicePitch: 1.4,
+    voiceRate: 1.1,
+    catchphrase: 'Zoom zoom!',
+    svg: () => `
+      <svg width="160" height="160" viewBox="0 0 200 200" id="pet-svg">
+        <ellipse cx="100" cy="175" rx="55" ry="6" fill="rgba(0,0,0,0.15)"/>
+        <ellipse id="body" cx="100" cy="115" rx="55" ry="48" fill="#378ADD"/>
+        <ellipse cx="85" cy="105" rx="38" ry="32" fill="#85B7EB"/>
+        <path d="M 50 75 L 60 35 L 75 65 Z" fill="#185FA5"/>
+        <path d="M 95 60 L 100 25 L 110 55 Z" fill="#185FA5"/>
+        <path d="M 130 70 L 145 35 L 138 70 Z" fill="#185FA5"/>
+        <path d="M 70 90 L 80 60 L 88 85 Z" fill="#185FA5"/>
+        <path d="M 115 70 L 125 40 L 130 65 Z" fill="#185FA5"/>
+        <ellipse id="eye-l" cx="82" cy="100" rx="9" ry="11" fill="white"/>
+        <ellipse id="eye-r" cx="115" cy="100" rx="9" ry="11" fill="white"/>
+        <circle id="pupil-l" cx="84" cy="102" r="5" fill="#1a1a1a"/>
+        <circle id="pupil-r" cx="117" cy="102" r="5" fill="#1a1a1a"/>
+        <circle cx="86" cy="100" r="2" fill="white"/>
+        <circle cx="119" cy="100" r="2" fill="white"/>
+        <ellipse cx="100" cy="120" rx="6" ry="3" fill="#2C2C54"/>
+        <path id="mouth" d="M 88 130 Q 100 138 112 130" stroke="#1a1a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <ellipse cx="80" cy="165" rx="14" ry="9" fill="#E24B4A"/>
+        <ellipse cx="120" cy="165" rx="14" ry="9" fill="#E24B4A"/>
+        <rect x="73" y="160" width="14" height="3" fill="white"/>
+        <rect x="113" y="160" width="14" height="3" fill="white"/>
+      </svg>
+    `,
+    accessoryPos: { hat: { top: -10, left: 65, size: 60 }, accessory: { top: 95, left: 130, size: 40 } }
+  },
+  spark: {
+    name: 'Captain Spark',
+    nameHe: 'קפטן ספארק',
+    voicePitch: 1.2,
+    voiceRate: 1.0,
+    catchphrase: 'To the rescue!',
+    svg: () => `
+      <svg width="160" height="160" viewBox="0 0 200 200" id="pet-svg">
+        <ellipse cx="100" cy="175" rx="50" ry="6" fill="rgba(0,0,0,0.15)"/>
+        <path d="M 50 100 Q 35 150 60 165 L 140 165 Q 165 150 150 100 Z" fill="#534AB7"/>
+        <path d="M 55 100 Q 45 150 65 162 L 80 100 Z" fill="#7F77DD"/>
+        <ellipse id="body" cx="100" cy="105" rx="48" ry="44" fill="#FAC775"/>
+        <ellipse cx="90" cy="95" rx="32" ry="26" fill="#FAEEDA"/>
+        <path d="M 55 85 Q 100 65 145 85 L 140 100 Q 100 80 60 100 Z" fill="#1a1a2e"/>
+        <path d="M 100 73 L 105 60 L 95 60 Z" fill="#1a1a2e"/>
+        <ellipse id="eye-l" cx="85" cy="100" rx="8" ry="10" fill="white"/>
+        <ellipse id="eye-r" cx="115" cy="100" rx="8" ry="10" fill="white"/>
+        <circle id="pupil-l" cx="87" cy="102" r="5" fill="#1a1a1a"/>
+        <circle id="pupil-r" cx="117" cy="102" r="5" fill="#1a1a1a"/>
+        <circle cx="89" cy="100" r="2" fill="white"/>
+        <circle cx="119" cy="100" r="2" fill="white"/>
+        <path id="mouth" d="M 88 122 Q 100 130 112 122" stroke="#5C2A0F" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M 100 138 L 92 152 L 100 148 L 110 158 L 105 144 Z" fill="#FFD700" stroke="#BA7517" stroke-width="1"/>
+      </svg>
+    `,
+    accessoryPos: { hat: { top: -5, left: 65, size: 60 }, accessory: { top: 95, left: 130, size: 40 } }
+  },
+  rexie: {
+    name: 'Rexie',
+    nameHe: 'רקסי',
+    voicePitch: 0.85,
+    voiceRate: 0.95,
+    catchphrase: 'Beep boop!',
+    svg: () => `
+      <svg width="160" height="160" viewBox="0 0 200 200" id="pet-svg">
+        <ellipse cx="100" cy="175" rx="55" ry="6" fill="rgba(0,0,0,0.15)"/>
+        <rect id="body" x="40" y="80" width="120" height="80" rx="28" fill="#888780"/>
+        <rect x="48" y="88" width="104" height="64" rx="22" fill="#B4B2A9"/>
+        <rect x="60" y="100" width="80" height="40" rx="14" fill="#444441"/>
+        <circle id="eye-l" cx="80" cy="118" r="9" fill="#5DCAA5"/>
+        <circle cx="82" cy="116" r="3" fill="white"/>
+        <circle id="eye-r" cx="120" cy="118" r="9" fill="#5DCAA5"/>
+        <circle cx="122" cy="116" r="3" fill="white"/>
+        <rect id="mouth" x="92" y="135" width="16" height="3" rx="1.5" fill="#FFD700"/>
+        <path d="M 60 60 L 60 45 L 68 58 Z" fill="#888780"/>
+        <path d="M 100 55 L 100 38 L 108 55 Z" fill="#888780"/>
+        <path d="M 140 60 L 140 45 L 132 58 Z" fill="#888780"/>
+        <circle cx="60" cy="45" r="3" fill="#FFD700"/>
+        <circle cx="100" cy="38" r="3" fill="#E24B4A"/>
+        <circle cx="140" cy="45" r="3" fill="#5DCAA5"/>
+        <rect x="32" y="100" width="10" height="40" rx="5" fill="#5F5E5A"/>
+        <rect x="158" y="100" width="10" height="40" rx="5" fill="#5F5E5A"/>
+      </svg>
+    `,
+    accessoryPos: { hat: { top: -10, left: 65, size: 60 }, accessory: { top: 105, left: 130, size: 40 } }
+  }
+};
+
+// ============ AI-FEEL RESPONSE SYSTEM ============
+// Smart pattern matching that feels conversational
+const aiResponses = {
+  greetings: {
+    patterns: ['hello', 'hi', 'hey', 'good morning', 'good night', 'welcome'],
+    responses: [
+      "Hi there! You sound great!",
+      "Hello, friend! I'm so happy!",
+      "Hey! You're doing amazing!",
+      "What a sweet greeting!",
+      "Wow, hello to you too!"
+    ]
+  },
+  feelings: {
+    patterns: ['happy', 'sad', 'love', 'tired', 'excited', 'good', 'bad', 'feel'],
+    responses: [
+      "I love your feelings!",
+      "Me too! That's so cool!",
+      "You're full of feelings!",
+      "I feel that way too!",
+      "Tell me more about it!"
+    ]
+  },
+  food: {
+    patterns: ['pizza', 'apple', 'banana', 'milk', 'ice cream', 'eat', 'food', 'hungry'],
+    responses: [
+      "Yummy! That sounds tasty!",
+      "I'm getting hungry too!",
+      "Delicious choice!",
+      "I love food talk!",
+      "Mmm, sounds great!"
+    ]
+  },
+  animals: {
+    patterns: ['cat', 'dog', 'lion', 'bird', 'fish', 'cow', 'pig', 'horse', 'animal'],
+    responses: [
+      "Animals are so cool!",
+      "I love that animal!",
+      "Wow, what a great animal!",
+      "Tell me what they do!",
+      "That's my favorite too!"
+    ]
+  },
+  family: {
+    patterns: ['mom', 'dad', 'mother', 'father', 'sister', 'brother', 'family'],
+    responses: [
+      "Family is the best!",
+      "I love family stories!",
+      "How nice!",
+      "Tell me more about them!",
+      "Your family sounds great!"
+    ]
+  },
+  colors: {
+    patterns: ['red', 'blue', 'green', 'yellow', 'pink', 'purple', 'white', 'black'],
+    responses: [
+      "What a pretty color!",
+      "I love that color too!",
+      "So colorful!",
+      "Amazing color choice!",
+      "Beautiful!"
+    ]
+  },
+  default: [
+    "Wow, that's so cool!",
+    "Tell me more!",
+    "I love it when you talk!",
+    "You're so smart!",
+    "Amazing job speaking!",
+    "Keep going, friend!",
+    "I learn so much from you!"
+  ]
+};
+
+function getAIResponse(spokenText) {
+  const text = spokenText.toLowerCase();
+  for (const category in aiResponses) {
+    if (category === 'default') continue;
+    const cat = aiResponses[category];
+    if (cat.patterns.some(p => text.includes(p))) {
+      return cat.responses[Math.floor(Math.random() * cat.responses.length)];
+    }
+  }
+  return aiResponses.default[Math.floor(Math.random() * aiResponses.default.length)];
+}
+
+// ============ INIT ============
+function init() {
+  loadState();
+  if (!state.pet) {
+    document.getElementById('welcome').classList.add('active');
+    document.getElementById('game').classList.remove('active');
+  }
+}
+
+function selectPet(petKey) {
+  state.pet = petKey;
+  document.querySelectorAll('.pet-card').forEach(c => c.classList.remove('selected'));
+  document.querySelector(`[data-pet="${petKey}"]`).classList.add('selected');
+  document.getElementById('start-btn').disabled = false;
+}
+
+function startGame() {
+  document.getElementById('welcome').classList.remove('active');
+  document.getElementById('game').classList.add('active');
+  renderPet();
+  // Pet speech stays in English (immersion principle)
+  setSpeech(`Hi! I'm ${pets[state.pet].name}! ${pets[state.pet].catchphrase}`);
+  loadMission();
+  updateUI();
+  renderWordPills();
+  renderShop();
+  renderJournal();
+  saveState();
+}
+
+// ============ PET RENDERING (with accessories) ============
+function renderPet() {
+  const container = document.getElementById('pet-container');
+  const pet = pets[state.pet];
+  let html = pet.svg();
+  
+  // Add hat overlay
+  if (state.equippedItems.hat) {
+    const hat = shopItems.hat.find(h => h.id === state.equippedItems.hat);
+    if (hat) {
+      html += `<div class="accessory-layer" style="top:${pet.accessoryPos.hat.top}px;left:${pet.accessoryPos.hat.left}px;font-size:${pet.accessoryPos.hat.size}px;">${hat.emoji}</div>`;
+    }
+  }
+  // Add accessory overlay
+  if (state.equippedItems.accessory) {
+    const acc = shopItems.accessory.find(a => a.id === state.equippedItems.accessory);
+    if (acc) {
+      html += `<div class="accessory-layer" style="top:${pet.accessoryPos.accessory.top}px;left:${pet.accessoryPos.accessory.left}px;font-size:${pet.accessoryPos.accessory.size}px;">${acc.emoji}</div>`;
+    }
+  }
+  container.innerHTML = html;
+  
+  // Apply background
+  const stage = document.getElementById('stage');
+  if (state.equippedItems.background) {
+    const bg = shopItems.background.find(b => b.id === state.equippedItems.background);
+    const bgGradients = {
+      beach: 'linear-gradient(180deg, #87CEEB 0%, #F4E4BC 100%)',
+      space: 'linear-gradient(180deg, #1a1a3e 0%, #4a4a8e 100%)',
+      forest: 'linear-gradient(180deg, #87C87C 0%, #4a8c3e 100%)',
+      castle: 'linear-gradient(180deg, #B19CD9 0%, #FFB347 100%)'
+    };
+    if (bg && bgGradients[bg.id]) stage.style.background = bgGradients[bg.id];
+  } else {
+    stage.style.background = 'linear-gradient(180deg, #FFD89B 0%, #FFA07A 100%)';
+  }
+}
+
+// ============ TAB SWITCHING ============
+function switchPanel(panel) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(panel + '-panel').classList.add('active');
+  event.target.closest('.nav-tab').classList.add('active');
+  
+  if (panel === 'shop') renderShop();
+  if (panel === 'journal') renderJournal();
+}
+
+// ============ MISSIONS ============
+function loadMission() {
+  const validMissions = missions.filter(m => m.level <= state.level);
+  const m = validMissions[state.missionIndex % validMissions.length];
+  document.getElementById('mission-text').textContent = m.text;
+  document.getElementById('mission-target').textContent = `"${m.target}"`;
+  document.getElementById('mission-theme').textContent = m.theme;
+  // Update translation
+  document.getElementById('translation').textContent = `"${m.targetHe || ''}"`;
+  // Translation visible by default unless challenge mode is active
+  if (!state.challengeMode) {
+    document.getElementById('translation').style.display = 'block';
+  } else {
+    document.getElementById('translation').style.display = 'none';
+  }
+  // Auto-speak the target word so the child hears it
+  setTimeout(() => speakAsPet(m.target), 700);
+}
+
+function hearTarget() {
+  const m = getCurrentMission();
+  if (!m) return;
+  speakAsPet(m.target);
+}
+
+function toggleTranslation() {
+  state.challengeMode = !state.challengeMode;
+  const trans = document.getElementById('translation');
+  const btn = document.getElementById('challenge-btn');
+  if (state.challengeMode) {
+    trans.style.display = 'none';
+    btn.classList.add('active');
+    btn.textContent = '👁 כבה אתגר (הראה תרגום)';
+  } else {
+    trans.style.display = 'block';
+    btn.classList.remove('active');
+    btn.textContent = '🎯 מצב אתגר (הסתר תרגום)';
+  }
+  saveState();
+}
+
+function getCurrentMission() {
+  const validMissions = missions.filter(m => m.level <= state.level);
+  return validMissions[state.missionIndex % validMissions.length];
+}
+
+function skipMission() {
+  state.missionIndex++;
+  state.streak = 0;
+  loadMission();
+  saveState();
+  updateUI();
+}
+
+// ============ SPEECH RECOGNITION ============
+let recognition = null;
+let isListening = false;
+
+function startListening() {
+  if (isListening) {
+    stopListening();
+    return;
+  }
+  
+  const btn = document.getElementById('mic-btn');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  
+  if (!SR) {
+    setSpeech("Open me in Chrome to talk! 🌐");
+    showToast("צריך דפדפן Chrome או Edge", "warning");
+    setTimeout(() => simulateGoodSpeech(), 1500);
+    return;
+  }
+  
+  recognition = new SR();
+  recognition.lang = 'en-US';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 3;
+  
+  recognition.onstart = () => {
+    isListening = true;
+    btn.classList.add('listening');
+    document.getElementById('mic-text').textContent = 'מקשיב...';
+    setSpeech("I'm listening! 👂");
+  };
+  
+  recognition.onresult = (e) => {
+    const said = e.results[0][0].transcript.toLowerCase().trim();
+    const conf = e.results[0][0].confidence;
+    handleSpeechResult(said, conf);
+  };
+  
+  recognition.onerror = (e) => {
+    if (e.error === 'no-speech') {
+      setSpeech("Hmm... try again! 🦻");
+    } else if (e.error === 'not-allowed') {
+      setSpeech("Please allow microphone! 🎤");
+      showToast("צריך לאשר הרשאת מיקרופון", "warning");
+    } else {
+      setSpeech("Oops! Try again! 💪");
+    }
+    stopListening();
+  };
+  
+  recognition.onend = () => stopListening();
+  
+  try { recognition.start(); }
+  catch(err) { stopListening(); }
+}
+
+function stopListening() {
+  isListening = false;
+  document.getElementById('mic-btn').classList.remove('listening');
+  document.getElementById('mic-text').textContent = 'לחץ ודבר!';
+  if (recognition) {
+    try { recognition.stop(); } catch(e) {}
+  }
+}
+
+function handleSpeechResult(said, confidence) {
+  state.wordsSpoken += said.split(/\s+/).filter(w => w.length > 0).length;
+  
+  const mission = getCurrentMission();
+  const minWords = mission.minWords || 1;
+  const wordCount = said.split(/\s+/).filter(w => w.length > 0).length;
+  const matched = mission.keywords.some(k => said.includes(k));
+  
+  if (matched && wordCount >= minWords) {
+    success(said, mission);
+  } else if (matched && wordCount < minWords) {
+    partialSuccess(said, minWords);
+  } else if (!matched && wordCount >= 1) {
+    nearMiss(said);
+  } else {
+    tryAgain();
+  }
+  
+  checkBadges();
+  saveState();
+}
+
+function success(said, mission) {
+  const baseGain = 10 + state.level * 5;
+  const streakBonus = Math.min(state.streak * 2, 20);
+  const gain = baseGain + streakBonus;
+  
+  state.fans += gain;
+  state.coins += 3;
+  state.streak++;
+  state.missionIndex++;
+  state.totalMissions++;
+  
+  // Track theme progress
+  if (!state.themesProgress[mission.theme]) state.themesProgress[mission.theme] = 0;
+  state.themesProgress[mission.theme]++;
+  
+  petReact('happy');
+  // AI-feel response (English - immersion!)
+  const aiReply = getAIResponse(said);
+  setSpeech(`"${said}"! ${aiReply} 🌟`);
+  showToast(`+${gain} מעריצים! 🎉 רצף: ${state.streak}`, 'success');
+  speakAsPet(aiReply);
+  shootConfetti();
+  
+  checkLevelUp();
+  updateUI();
+  setTimeout(loadMission, 2200);
+}
+
+function partialSuccess(said, needed) {
+  state.fans += 3;
+  state.coins += 1;
+  petReact('happy');
+  const aiReply = getAIResponse(said);
+  setSpeech(`Nice! ${aiReply} Try ${needed} words!`);
+  showToast(`+3 מעריצים! כמעט שם!`, 'warning');
+  speakAsPet(aiReply);
+  updateUI();
+}
+
+function nearMiss(said) {
+  const mission = getCurrentMission();
+  state.fans += 1;
+  petReact('shy');
+  // Show what to say + speak it
+  setSpeech(`Try: "${mission.target}"`);
+  showToast(`+1 מעריץ! תקשיב טוב...`, 'warning');
+  // Speak the target word slowly to teach
+  setTimeout(() => speakAsPet(mission.target), 600);
+  updateUI();
+}
+
+function tryAgain() {
+  const mission = getCurrentMission();
+  petReact('shy');
+  setSpeech(`Listen: "${mission.target}"`);
+  // Auto-pronounce the word for the beginner
+  setTimeout(() => speakAsPet(mission.target), 400);
+  state.streak = 0;
+  updateUI();
+}
+
+function simulateGoodSpeech() {
+  const mission = getCurrentMission();
+  success(mission.target.toLowerCase(), mission);
+}
+
+// ============ PET ANIMATIONS ============
+function petReact(mood) {
+  const c = document.getElementById('pet-container');
+  c.classList.remove('idle-bob', 'happy-bounce', 'shy-shake');
+  void c.offsetWidth;
+  
+  if (mood === 'happy') {
+    c.classList.add('happy-bounce');
+  } else if (mood === 'shy') {
+    c.classList.add('shy-shake');
+    const body = document.getElementById('body');
+    if (body) {
+      const original = body.getAttribute('fill');
+      body.setAttribute('fill', '#F4C0D1');
+      setTimeout(() => body.setAttribute('fill', original), 1200);
+    }
+  }
+  
+  setTimeout(() => {
+    c.classList.remove('happy-bounce', 'shy-shake');
+    c.classList.add('idle-bob');
+  }, 800);
+}
+
+function pokePet() {
+  const phrases = [
+    pets[state.pet].catchphrase,
+    `Talk to me!`,
+    `Let's do the mission!`,
+    `Hi friend!`,
+    `You're doing great!`
+  ];
+  const phrase = phrases[Math.floor(Math.random() * phrases.length)];
+  setSpeech(phrase);
+  speakAsPet(phrase);
+  petReact('happy');
+}
+
+function setSpeech(text) {
+  document.getElementById('speech').textContent = text;
+}
+
+// ============ AUDIO ============
+function speakAsPet(text) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const pet = pets[state.pet];
+  u.pitch = pet.voicePitch;
+  // Slower for beginners
+  u.rate = pet.voiceRate * 0.85;
+  u.lang = 'en-US';
+  speechSynthesis.speak(u);
+}
+
+function speakWord(word) {
+  speakAsPet(word);
+  state.fans += 5;
+  state.coins += 1;
+  state.wordsSpoken++;
+  setSpeech(`"${word}"! Power word! ⭐`);
+  showToast(`+5 מעריצים על מילת עוצמה!`, 'success');
+  petReact('happy');
+  updateUI();
+  saveState();
+}
+
+// ============ UI UPDATES ============
+function updateUI() {
+  document.getElementById('fans').textContent = state.fans.toLocaleString();
+  document.getElementById('coins').textContent = state.coins;
+  document.getElementById('shop-coins').textContent = state.coins;
+  document.getElementById('streak').textContent = '🔥' + state.streak;
+  document.getElementById('viewers').textContent = Math.max(3, Math.round(state.fans / 8) + 3);
+  
+  const lvl = levels.filter(l => state.fans >= l.minFans).pop();
+  document.getElementById('level').textContent = `רמה ${lvl.num}`;
+  document.getElementById('level-name').textContent = lvl.name;
+}
+
+function checkLevelUp() {
+  const newLevel = levels.filter(l => state.fans >= l.minFans).pop();
+  if (newLevel.num > state.level) {
+    state.level = newLevel.num;
+    showLevelUpModal(newLevel);
+    renderWordPills();
+  }
+}
+
+function checkBadges() {
+  const newBadges = [];
+  if (state.totalMissions >= 1 && !state.badges.includes('first')) newBadges.push('first');
+  if (state.streak >= 5 && !state.badges.includes('streak5')) newBadges.push('streak5');
+  if (state.streak >= 10 && !state.badges.includes('streak10')) newBadges.push('streak10');
+  if (state.fans >= 100 && !state.badges.includes('fans100')) newBadges.push('fans100');
+  if (state.fans >= 500 && !state.badges.includes('fans500')) newBadges.push('fans500');
+  if (state.ownedItems.length >= 1 && !state.badges.includes('shopper')) newBadges.push('shopper');
+  if (state.ownedItems.length >= 5 && !state.badges.includes('collector')) newBadges.push('collector');
+  if (state.level >= 2 && !state.badges.includes('level2')) newBadges.push('level2');
+  if (state.level >= 3 && !state.badges.includes('level3')) newBadges.push('level3');
+  if (state.level >= 4 && !state.badges.includes('level4')) newBadges.push('level4');
+  if (state.wordsSpoken >= 50 && !state.badges.includes('words50')) newBadges.push('words50');
+  if (Object.keys(state.themesProgress).length >= 6 && !state.badges.includes('all_themes')) newBadges.push('all_themes');
+  
+  newBadges.forEach(b => {
+    state.badges.push(b);
+    const badge = allBadges.find(x => x.id === b);
+    if (badge) {
+      setTimeout(() => showToast(`🏆 תג חדש: ${badge.name}!`, 'success'), 500);
+    }
+  });
+}
+
+function showLevelUpModal(lvl) {
+  const emojis = ['🎉', '🌟', '🏆', '👑'];
+  document.getElementById('modal-emoji').textContent = emojis[lvl.num - 1] || '🎉';
+  document.getElementById('modal-title').textContent = `רמה ${lvl.num}: ${lvl.name}!`;
+  document.getElementById('modal-text').textContent = 
+    `נפתחו משימות חדשות ופריטים בחנות! המשך לדבר כדי להרוויח עוד!`;
+  document.getElementById('modal').classList.add('show');
+  shootConfetti(50);
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+}
+
+function renderWordPills() {
+  const pills = document.getElementById('word-pills');
+  if (!pills) return;
+  let words = [];
+  for (let i = 1; i <= state.level; i++) {
+    words = words.concat(levelWords[i] || []);
+  }
+  const shuffled = words.sort(() => Math.random() - 0.5).slice(0, 6);
+  pills.innerHTML = shuffled.map(w => 
+    `<button class="word-pill" onclick="speakWord('${w}')">${w}</button>`
+  ).join('');
+}
+
+// ============ SHOP ============
+let currentShopCategory = 'hat';
+
+function renderShop() {
+  // Categories
+  const cats = document.getElementById('shop-cats');
+  const catNames = { hat: '👒 כובעים', accessory: '✨ אביזרים', background: '🌈 רקעים' };
+  cats.innerHTML = Object.keys(shopItems).map(c => 
+    `<button class="shop-cat ${c === currentShopCategory ? 'active' : ''}" onclick="setShopCategory('${c}')">${catNames[c]}</button>`
+  ).join('');
+  
+  // Items
+  const grid = document.getElementById('shop-grid');
+  const items = shopItems[currentShopCategory];
+  grid.innerHTML = items.map(item => {
+    const owned = state.ownedItems.includes(item.id);
+    const equipped = state.equippedItems[currentShopCategory] === item.id;
+    const locked = state.level < item.minLevel;
+    const cls = locked ? 'locked' : equipped ? 'equipped' : owned ? 'owned' : '';
+    let badge = '';
+    if (equipped) badge = '<span class="badge">לובש</span>';
+    else if (owned) badge = '<span class="badge">בבעלותך</span>';
+    else if (locked) badge = `<span class="badge" style="background:#888">רמה ${item.minLevel}</span>`;
+    
+    return `
+      <div class="shop-item ${cls}" onclick="handleShopClick('${item.id}','${currentShopCategory}',${locked},${owned},${equipped})">
+        ${badge}
+        <div class="preview">${item.emoji}</div>
+        <div class="name">${item.name}</div>
+        <div class="price">${owned ? (equipped ? 'לובש' : 'הקש להלביש') : item.price}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function setShopCategory(cat) {
+  currentShopCategory = cat;
+  renderShop();
+}
+
+function handleShopClick(itemId, category, locked, owned, equipped) {
+  if (locked) {
+    const item = shopItems[category].find(i => i.id === itemId);
+    showToast(`צריך להגיע לרמה ${item.minLevel} כדי לפתוח!`, 'warning');
+    return;
+  }
+  
+  if (equipped) {
+    state.equippedItems[category] = null;
+    showToast(`הוסר!`, 'success');
+  } else if (owned) {
+    state.equippedItems[category] = itemId;
+    showToast(`לובש! נראה מעולה! ✨`, 'success');
+  } else {
+    const item = shopItems[category].find(i => i.id === itemId);
+    if (state.coins >= item.price) {
+      state.coins -= item.price;
+      state.ownedItems.push(itemId);
+      state.equippedItems[category] = itemId;
+      showToast(`קנית ${item.name}! 🎉`, 'success');
+      shootConfetti(20);
+    } else {
+      showToast(`חסרים לך ${item.price - state.coins} מטבעות!`, 'warning');
+      return;
+    }
+  }
+  renderPet();
+  renderShop();
+  updateUI();
+  checkBadges();
+  saveState();
+}
+
+// ============ JOURNAL ============
+function renderJournal() {
+  const lvl = levels.filter(l => state.fans >= l.minFans).pop();
+  const nextLvl = levels.find(l => l.num === lvl.num + 1);
+  if (nextLvl) {
+    const progress = ((state.fans - lvl.minFans) / (nextLvl.minFans - lvl.minFans)) * 100;
+    document.getElementById('lvl-progress').style.width = Math.min(100, progress) + '%';
+    document.getElementById('lvl-progress-text').textContent = `${state.fans}/${nextLvl.minFans} מעריצים`;
+  } else {
+    document.getElementById('lvl-progress').style.width = '100%';
+    document.getElementById('lvl-progress-text').textContent = 'מקסימום!';
+  }
+  
+  document.getElementById('words-count').textContent = state.wordsSpoken;
+  document.getElementById('words-progress').style.width = Math.min(100, state.wordsSpoken * 2) + '%';
+  
+  const badgeGrid = document.getElementById('badge-grid');
+  badgeGrid.innerHTML = allBadges.map(b => {
+    const earned = state.badges.includes(b.id);
+    return `<div class="badge-item ${earned ? 'earned' : ''}">
+      <span class="emoji">${earned ? b.emoji : '🔒'}</span>
+      ${b.name}
+    </div>`;
+  }).join('');
+  
+  const themes = ['ברכות', 'חיות', 'רגשות', 'אוכל', 'צבעים', 'יומיום', 'משפחה'];
+  document.getElementById('themes-list').innerHTML = themes.map(t => {
+    const count = state.themesProgress[t] || 0;
+    const progress = Math.min(100, count * 20);
+    return `<div style="margin-bottom: 10px;">
+      <div style="font-size: 12px; font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between;">
+        <span>${t}</span><span>${count} בוצעו</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width: ${progress}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ============ FEEDBACK ============
+function showToast(text, type) {
+  const existing = document.querySelector('.feedback-toast');
+  if (existing) existing.remove();
+  const toast = document.createElement('div');
+  toast.className = 'feedback-toast ' + (type || '');
+  toast.textContent = text;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.classList.add('show'), 10);
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 300);
+  }, 2500);
+}
+
+function shootConfetti(count) {
+  const num = count || 20;
+  const colors = ['#FFD700', '#FF6B35', '#378ADD', '#5DCAA5', '#E24B4A', '#9F7AEA'];
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+  
+  for (let i = 0; i < num; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.background = colors[Math.floor(Math.random() * colors.length)];
+    c.style.left = (50 + (Math.random() - 0.5) * 80) + '%';
+    c.style.top = '50%';
+    c.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    stage.appendChild(c);
+    
+    const dx = (Math.random() - 0.5) * 300;
+    const dy = (Math.random() - 0.5) * 200 - 100;
+    const rot = Math.random() * 720;
+    
+    c.animate([
+      { transform: 'translate(0,0) rotate(0)', opacity: 1 },
+      { transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg)`, opacity: 0 }
+    ], { duration: 1500, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' });
+    
+    setTimeout(() => c.remove(), 1500);
+  }
+}
+
+// ============ PERSISTENCE ============
+function saveState() {
+  try {
+    const data = JSON.stringify(state);
+    document.cookie = `talkpet2=${encodeURIComponent(data)};max-age=31536000;path=/`;
+  } catch(e) {}
+}
+
+function loadState() {
+  try {
+    const match = document.cookie.match(/talkpet2=([^;]+)/);
+    if (match) {
+      const saved = JSON.parse(decodeURIComponent(match[1]));
+      Object.assign(state, saved);
+      // Ensure required fields exist
+      state.ownedItems = state.ownedItems || [];
+      state.equippedItems = state.equippedItems || { hat: null, accessory: null, background: null };
+      state.badges = state.badges || [];
+      state.themesProgress = state.themesProgress || {};
+      
+      if (state.pet) {
+        document.getElementById('welcome').classList.remove('active');
+        document.getElementById('game').classList.add('active');
+        renderPet();
+        loadMission();
+        updateUI();
+        renderWordPills();
+        renderShop();
+        renderJournal();
+        setSpeech(`Welcome back! ${pets[state.pet].catchphrase}`);
+      }
+    }
+  } catch(e) {}
+}
+
+function resetGame() {
+  if (confirm('להתחיל מחדש? תאבד את כל המעריצים והפריטים!')) {
+    document.cookie = 'talkpet2=;max-age=0;path=/';
+    location.reload();
+  }
+}
+
+function showParentInfo() {
+  alert(
+`TalkPet Studio — להורים
+
+המשחק הזה מלמד אנגלית מדוברת לילדים בני 4-10 דרך:
+✓ דיבור אמיתי באנגלית עם זיהוי קול
+✓ 50+ משימות ב-7 נושאים (ברכות, חיות, רגשות, אוכל, צבעים, יומיום, משפחה)
+✓ חנות עם 16 פריטים (כובעים, אביזרים, רקעים)
+✓ תגובות חכמות של הדמות באנגלית (לעידוד אימרסיה)
+✓ יומן התקדמות עם תגים ומדדים
+✓ הוראות בעברית, אנגלית בלבד מהדמות
+
+מומלץ ב: Chrome, Edge, או Safari
+דורש הרשאת מיקרופון
+
+טיפ ליעילות מקסימלית: עודדו את הילד לדבר בקול גם כשמשתמש במילות העוצמה - זה משפר את ההגייה והביטחון.`
+  );
+}
+
+init();
+</script>
+
+</body>
+</html>
